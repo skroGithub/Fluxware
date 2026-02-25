@@ -1,0 +1,278 @@
+-- =============================================
+-- Fluxware Universal Mod Menu (2026)
+-- Name: Fluxware | Fully client-side | Rivals-friendly
+-- Execute this entire script in your custom executor
+-- =============================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- ============== SETTINGS ==============
+local Fluxware = {
+    Aimbot = {Enabled = false, FOV = 280, Smoothness = 0.22, TeamCheck = true, TargetPart = "Head"},
+    ESP = {Enabled = false},
+    Speed = {Enabled = false, Value = 85},
+    Fly = {Enabled = false, Speed = 55},
+    InfJump = {Enabled = false},
+    MenuKey = Enum.KeyCode.Insert
+}
+
+-- ============== RAYFIELD UI (popular & clean 2026) ==============
+local Rayfield = loadstring(game:HttpGet('https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/source'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "Fluxware",
+    LoadingTitle = "Fluxware • Universal",
+    LoadingSubtitle = "Client-Side • Rivals Optimized",
+    ConfigurationSaving = {Enabled = true, FolderName = "Fluxware", FileName = "Config"},
+    KeySystem = false
+})
+
+local Combat = Window:CreateTab("Combat", 4483362458)
+local Visuals = Window:CreateTab("Visuals", 6031094678)
+local Movement = Window:CreateTab("Movement", 6026568198)
+
+-- Aimbot Section
+Combat:CreateToggle({
+    Name = "Aimbot (Camera)",
+    CurrentValue = false,
+    Flag = "Aimbot",
+    Callback = function(Value) Fluxware.Aimbot.Enabled = Value end
+})
+
+Combat:CreateSlider({
+    Name = "FOV",
+    Range = {60, 500},
+    Increment = 10,
+    CurrentValue = 280,
+    Flag = "FOV",
+    Callback = function(Value) Fluxware.Aimbot.FOV = Value end
+})
+
+Combat:CreateSlider({
+    Name = "Smoothness",
+    Range = {0.05, 0.8},
+    Increment = 0.01,
+    CurrentValue = 0.22,
+    Flag = "Smoothness",
+    Callback = function(Value) Fluxware.Aimbot.Smoothness = Value end
+})
+
+-- Visuals
+Visuals:CreateToggle({
+    Name = "ESP (Boxes + Names + Health)",
+    CurrentValue = false,
+    Flag = "ESP",
+    Callback = function(Value) Fluxware.ESP.Enabled = Value end
+})
+
+-- Movement
+Movement:CreateToggle({
+    Name = "Speed Hack",
+    CurrentValue = false,
+    Flag = "Speed",
+    Callback = function(Value)
+        Fluxware.Speed.Enabled = Value
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.WalkSpeed = Value and Fluxware.Speed.Value or 16
+        end
+    end
+})
+
+Movement:CreateSlider({
+    Name = "Speed Value",
+    Range = {16, 150},
+    Increment = 1,
+    CurrentValue = 85,
+    Flag = "SpeedValue",
+    Callback = function(Value) Fluxware.Speed.Value = Value end
+})
+
+Movement:CreateToggle({
+    Name = "Fly",
+    CurrentValue = false,
+    Flag = "Fly",
+    Callback = function(Value) Fluxware.Fly.Enabled = Value end
+})
+
+Movement:CreateSlider({
+    Name = "Fly Speed",
+    Range = {20, 120},
+    Increment = 5,
+    CurrentValue = 55,
+    Flag = "FlySpeed",
+    Callback = function(Value) Fluxware.Fly.Speed = Value end
+})
+
+Movement:CreateToggle({
+    Name = "Infinite Jump",
+    CurrentValue = false,
+    Flag = "InfJump",
+    Callback = function(Value) Fluxware.InfJump.Enabled = Value end
+})
+
+Rayfield:Notify({Title = "Fluxware Loaded", Content = "Press INSERT to open menu • RightShift for quick Aimbot toggle", Duration = 6})
+
+-- ============== AIMBOT LOGIC ==============
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 2
+FOVCircle.Color = Color3.fromRGB(255, 0, 255)
+FOVCircle.Filled = false
+FOVCircle.Transparency = 0.75
+
+local function GetClosest()
+    local closest, dist = nil, math.huge
+    local mouse = UserInputService:GetMouseLocation()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild(Fluxware.Aimbot.TargetPart) then
+            local hum = plr.Character:FindFirstChild("Humanoid")
+            if hum and hum.Health > 0 and (not Fluxware.Aimbot.TeamCheck or plr.Team ~= LocalPlayer.Team) then
+                local pos, onScreen = Camera:WorldToViewportPoint(plr.Character[Fluxware.Aimbot.TargetPart].Position)
+                if onScreen then
+                    local d = (Vector2.new(pos.X, pos.Y) - mouse).Magnitude
+                    if d < Fluxware.Aimbot.FOV and d < dist then
+                        dist = d
+                        closest = plr
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+UserInputService.InputBegan:Connect(function(inp)
+    if inp.KeyCode == Enum.KeyCode.RightShift then
+        Fluxware.Aimbot.Enabled = not Fluxware.Aimbot.Enabled
+        Rayfield:Notify({Title = "Aimbot", Content = Fluxware.Aimbot.Enabled and "ENABLED" or "DISABLED", Duration = 2})
+    end
+    if inp.KeyCode == Fluxware.MenuKey then
+        -- Rayfield handles its own key but we force visibility if needed
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    FOVCircle.Position = UserInputService:GetMouseLocation()
+    FOVCircle.Radius = Fluxware.Aimbot.FOV
+    FOVCircle.Visible = Fluxware.Aimbot.Enabled
+
+    if Fluxware.Aimbot.Enabled then
+        local target = GetClosest()
+        if target and target.Character and target.Character:FindFirstChild(Fluxware.Aimbot.TargetPart) then
+            local targetPos = target.Character[Fluxware.Aimbot.TargetPart].Position
+            local current = Camera.CFrame
+            local targetCF = CFrame.lookAt(current.Position, targetPos)
+            Camera.CFrame = current:Lerp(targetCF, Fluxware.Aimbot.Smoothness)
+        end
+    end
+
+    -- Speed handler
+    if Fluxware.Speed.Enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = Fluxware.Speed.Value
+    end
+end)
+
+-- ============== ESP ==============
+local ESP = {}
+RunService.RenderStepped:Connect(function()
+    if not Fluxware.ESP.Enabled then
+        for _, v in pairs(ESP) do v.Box.Visible = false; v.Name.Visible = false end
+        return
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            if not ESP[plr] then
+                local box = Drawing.new("Square")
+                box.Thickness = 2
+                box.Color = Color3.fromRGB(255, 100, 255)
+                box.Filled = false
+
+                local name = Drawing.new("Text")
+                name.Size = 16
+                name.Color = Color3.new(1,1,1)
+                name.Outline = true
+                name.Center = true
+
+                ESP[plr] = {Box = box, Name = name}
+            end
+
+            local root = plr.Character.HumanoidRootPart
+            local head = plr.Character:FindFirstChild("Head")
+            local hum = plr.Character:FindFirstChild("Humanoid")
+
+            local rootPos, onScreen = Camera:WorldToViewportPoint(root.Position)
+            if onScreen then
+                local top = Camera:WorldToViewportPoint((head and head.Position or root.Position) + Vector3.new(0, 3, 0))
+                local bottom = Camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
+
+                local height = (top.Y - bottom.Y) * 1.1
+                local width = height / 2
+
+                ESP[plr].Box.Size = Vector2.new(width, height)
+                ESP[plr].Box.Position = Vector2.new(rootPos.X - width/2, rootPos.Y - height/2)
+                ESP[plr].Box.Visible = true
+
+                ESP[plr].Name.Text = plr.Name .. " [" .. math.floor(hum.Health) .. "]"
+                ESP[plr].Name.Position = Vector2.new(rootPos.X, rootPos.Y - height/2 - 15)
+                ESP[plr].Name.Visible = true
+            else
+                ESP[plr].Box.Visible = false
+                ESP[plr].Name.Visible = false
+            end
+        end
+    end
+end)
+
+-- ============== FLY ==============
+local bv, flyConn
+local function StartFly()
+    if bv then bv:Destroy() end
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    bv = Instance.new("BodyVelocity")
+    bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+    bv.Parent = root
+    flyConn = RunService.RenderStepped:Connect(function()
+        if not Fluxware.Fly.Enabled then return end
+        local dir = Vector3.new()
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= Camera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += Camera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0,1,0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0,1,0) end
+        bv.Velocity = dir.Unit * Fluxware.Fly.Speed
+    end)
+end
+
+local function StopFly()
+    if flyConn then flyConn:Disconnect() end
+    if bv then bv:Destroy() end
+    bv = nil
+end
+
+-- Fly toggle handler
+Movement:CreateToggle({Name = "Fly", CurrentValue = false, Callback = function(v)
+    Fluxware.Fly.Enabled = v
+    if v then StartFly() else StopFly() end
+end})
+
+-- Infinite Jump
+UserInputService.JumpRequest:Connect(function()
+    if Fluxware.InfJump.Enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+-- Character respawn handlers
+LocalPlayer.CharacterAdded:Connect(function(char)
+    char:WaitForChild("Humanoid").WalkSpeed = Fluxware.Speed.Enabled and Fluxware.Speed.Value or 16
+end)
+
+print("Fluxware loaded successfully! Press INSERT for menu • RightShift for quick aimbot")
